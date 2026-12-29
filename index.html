@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgriEdge — Physical AI Precision Agriculture &amp; Live Sensor Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root { color-scheme: light; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+    }
+
+    @keyframes rotor-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes rain-fall {
+      0% { transform: translate3d(4px, -16px, 0); opacity: 0; }
+      20% { opacity: 0.7; }
+      85% { opacity: 0.7; }
+      100% { transform: translate3d(-8px, 88px, 0); opacity: 0; }
+    }
+    @keyframes wind-sway {
+      0%, 100% { transform: rotate(-4deg); }
+      50% { transform: rotate(7deg); }
+    }
+    @keyframes spray-ring {
+      0% { transform: scale(0.78) rotate(0deg); opacity: 0.9; }
+      50% { transform: scale(1.06) rotate(180deg); opacity: 0.55; }
+      100% { transform: scale(0.78) rotate(360deg); opacity: 0.9; }
+    }
+    @keyframes spray-pulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.35; }
+      50% { transform: scale(1.15); opacity: 0.65; }
+    }
+    @keyframes gust-drift {
+      0% { transform: translateX(-18px); opacity: 0; }
+      30% { opacity: 0.55; }
+      100% { transform: translateX(36px); opacity: 0; }
+    }
+
+    .animate-rotor { animation: rotor-spin 0.14s linear infinite; transform-origin: center; }
+    .animate-rain { animation: rain-fall 0.85s linear infinite; }
+    .animate-wind-sway { animation: wind-sway 1.1s ease-in-out infinite; transform-origin: 50% 88%; }
+    .animate-spray-ring { animation: spray-ring 1.8s linear infinite; transform-origin: center; }
+    .animate-spray-pulse { animation: spray-pulse 1.1s ease-in-out infinite; transform-origin: center; }
+    .animate-gust { animation: gust-drift 1.2s linear infinite; }
+
+    /* Custom Range Sliders */
+    input[type='range'].agri-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type='range'].agri-slider:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    input[type='range'].agri-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #0f172a;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    input[type='range'].agri-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+    }
+    input[type='range'].agri-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #0f172a;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+      transition: transform 0.12s ease;
+    }
+
+    .activity-scroll::-webkit-scrollbar { width: 5px; }
+    .activity-scroll::-webkit-scrollbar-track { background: transparent; }
+    .activity-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .activity-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    #droneOverlay {
+      transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-900 min-h-screen pb-8">
+
+  <!-- Runtime error fallback banner (hidden unless an error occurs) -->
+  <div id="errorBanner" class="hidden max-w-[1440px] mx-auto mt-4 px-4 py-3 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs font-mono"></div>
+
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-5">
+
+    <!-- 1. HEADER -->
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-[#0f172a] text-white flex items-center justify-center shadow-sm">
+          <!-- Layers icon -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>
+            <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>
+            <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 leading-tight">AgriEdge</h1>
+          <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-200/75 text-slate-600">
+              Desktop SaaS View
+            </span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100/80 text-emerald-700">
+              Multi-Sensor Hardware Ready
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Sensor Override Toggle (shown when USB connected) -->
+        <button id="overrideToggleBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100">
+          <span id="overrideToggleText">Live Sensor Lock: ON</span>
+        </button>
+
+        <!-- Connect / Disconnect Arduino USB -->
+        <button id="usbBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm transition-all cursor-pointer bg-[#0f172a] hover:bg-slate-800 text-white border border-slate-900">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/>
+            <path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/>
+            <path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/>
+          </svg>
+          <span id="usbBtnText">Connect Arduino USB</span>
+        </button>
+
+        <!-- Live Node Status Pill -->
+        <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-sm">
+          <span class="relative flex h-2.5 w-2.5">
+            <span id="nodePingDot" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="nodeSolidDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span id="nodeStatusText" class="text-xs font-semibold text-slate-700">Edge Node: Online (Sim)</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- TOP KPI ROW -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Water Conserved -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Water Conserved</span>
+          <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/>
+              <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>
+            </svg>
+          </span>
+        </div>
+        <div id="kpiWater" class="mt-3 text-2xl font-bold text-slate-900 tabular-nums">14,700 L</div>
+        <div class="mt-2 flex items-center justify-between text-xs font-medium">
+          <span class="flex items-center gap-1.5 text-emerald-600">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+            </svg>
+            <span id="kpiWaterSub">Passive saving</span>
+          </span>
+          <span id="kpiMoistureMini" class="text-slate-400 tabular-nums">VWC 58%</span>
+        </div>
+      </div>
+
+      <!-- KPI 2: Pesticide Reduced -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pesticide Reduced</span>
+          <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+            </svg>
+          </span>
+        </div>
+        <div id="kpiPesticide" class="mt-3 text-2xl font-bold text-slate-900 tabular-nums">69.5 %</div>
+        <div class="mt-2 text-xs font-medium text-slate-500">vs Blanket Spray</div>
+      </div>
+
+      <!-- KPI 3: Current Weather -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Current Weather</span>
+          <span id="kpiWeatherIconWrap" class="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+            </svg>
+          </span>
+        </div>
+        <div id="kpiWeather" class="mt-3 text-2xl font-bold text-slate-900 tabular-nums">22°C • Clear</div>
+        <div class="mt-2 flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>RH: <strong id="kpiHumidity" class="text-cyan-700 tabular-nums">58%</strong></span>
+          <span id="kpiWeatherSource" class="truncate max-w-[155px] text-right">Local Edge Sensor</span>
+        </div>
+      </div>
+
+      <!-- KPI 4: Cost Savings -->
+      <div class="bg-white rounded-2xl border border-emerald-300/80 ring-1 ring-emerald-100 shadow-sm p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cost Savings</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+            </svg>
+          </span>
+        </div>
+        <div id="kpiCost" class="mt-3 text-2xl font-bold text-slate-900 tabular-nums">₹ 29,081</div>
+        <div class="mt-2 text-xs font-semibold text-emerald-600">ROI Optimized</div>
+      </div>
+    </section>
+
+    <!-- 2. THREE-COLUMN MAIN WORKSPACE -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN: Controls & Legend -->
+      <div class="lg:col-span-3 space-y-5">
+
+        <!-- WEATHER ENGINE Card -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">WEATHER ENGINE</h2>
+            <button id="syncWeatherBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-[10px] font-bold text-slate-700 transition cursor-pointer" title="Fetch live rainfall &amp; wind speed for GPS Node coordinates via Open-Meteo">
+              <svg id="syncWeatherIcon" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
+              </svg>
+              <span id="syncWeatherText">Live Weather</span>
+            </button>
+          </div>
+
+          <!-- Temperature Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-orange-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>
+                </svg>
+                Temperature
+                <span id="tempDhtBadge" class="hidden px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[9px] font-bold">DHT11</span>
+              </span>
+              <span id="tempValLabel" class="font-semibold text-slate-800 tabular-nums">22°C</span>
+            </div>
+            <input id="tempSlider" type="range" min="0" max="55" step="0.5" value="22" class="agri-slider bg-gradient-to-r from-sky-200 via-amber-200 to-orange-400" />
+          </div>
+
+          <!-- Relative Humidity Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-cyan-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                </svg>
+                Humidity (RH)
+                <span id="humDhtBadge" class="hidden px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[9px] font-bold">DHT11</span>
+              </span>
+              <span id="humValLabel" class="font-semibold text-cyan-700 tabular-nums">58%</span>
+            </div>
+            <input id="humSlider" type="range" min="10" max="100" value="58" class="agri-slider bg-gradient-to-r from-amber-100 via-cyan-200 to-blue-400" />
+          </div>
+
+          <!-- Rainfall Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>
+                </svg>
+                Rainfall
+              </span>
+              <span id="rainValLabel" class="font-semibold text-slate-800 tabular-nums">0 mm/h</span>
+            </div>
+            <input id="rainSlider" type="range" min="0" max="30" value="0" class="agri-slider bg-gradient-to-r from-slate-200 to-blue-400" />
+          </div>
+
+          <!-- Wind Speed Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
+                </svg>
+                Wind Speed
+              </span>
+              <span id="windValLabel" class="font-semibold text-slate-800 tabular-nums">23 km/h</span>
+            </div>
+            <input id="windSlider" type="range" min="0" max="70" value="23" class="agri-slider bg-gradient-to-r from-slate-200 via-amber-200 to-red-400" />
+          </div>
+
+          <!-- Wind Danger Banner -->
+          <div id="windDangerBanner" class="hidden rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-bold text-red-700 flex items-center gap-2">
+            <span>⚠️ DANGER: DRONES GROUNDED</span>
+          </div>
+
+          <!-- High Humidity Fungal Risk Banner -->
+          <div id="blightRiskBanner" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-800 flex items-center gap-2">
+            <span>⚠️ High Humidity (≥75%): Elevated Fungal Blight Risk</span>
+          </div>
+        </section>
+
+        <!-- SOIL ELEMENTS Card -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">SOIL ELEMENTS</h2>
+            <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>
+            </svg>
+          </div>
+
+          <!-- Soil Moisture (A0 Sensor or Sim Slider) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 flex items-center gap-1.5">
+                Moisture (VWC)
+                <span id="moistureLiveBadge" class="hidden px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-bold">LIVE A0</span>
+                <span id="moistureDryBadge" class="hidden px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold animate-pulse">DRY &lt;50%</span>
+              </span>
+              <span id="moistureValLabel" class="font-semibold text-blue-600 tabular-nums">58%</span>
+            </div>
+            <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="moistureBar" class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: 58%"></div>
+              <div class="absolute top-0 bottom-0 w-0.5 bg-slate-900/40" style="left: 50%" title="50% Hardware Buzzer &amp; Irrigation Threshold"></div>
+            </div>
+            <div id="rawAdcRow" class="hidden flex items-center justify-between text-[10px] text-slate-500">
+              <span>Raw ADC (A0): <strong id="rawAdcVal" class="font-mono text-slate-700">--</strong></span>
+              <span>Cal: 1023 dry / 300 wet</span>
+            </div>
+            <input id="moistureSlider" type="range" min="0" max="100" value="58" class="agri-slider bg-slate-200" />
+          </div>
+
+          <!-- Nitrogen (N) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 flex items-center gap-1.5">
+                Nitrogen (N)
+                <span id="nAutoBadge" class="hidden px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">AUTO</span>
+              </span>
+              <span id="nValLabel" class="font-semibold text-emerald-600 tabular-nums">57%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="nBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 57%"></div>
+            </div>
+            <input id="nSlider" type="range" min="0" max="100" value="57" class="agri-slider bg-slate-200" />
+          </div>
+
+          <!-- Phosphorus (P) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 flex items-center gap-1.5">
+                Phosphorus (P)
+                <span id="pAutoBadge" class="hidden px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[10px] font-bold">AUTO</span>
+              </span>
+              <span id="pValLabel" class="font-semibold text-purple-600 tabular-nums">52%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="pBar" class="h-full bg-purple-500 rounded-full transition-all duration-300" style="width: 52%"></div>
+            </div>
+            <input id="pSlider" type="range" min="0" max="100" value="52" class="agri-slider bg-slate-200" />
+          </div>
+        </section>
+
+        <!-- PLANT STATE LEGEND Card -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">PLANT STATE LEGEND</h2>
+          <ul class="space-y-2.5 text-xs text-slate-600">
+            <li class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span><span>Healthy — Normal conditions</span></li>
+            <li class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span><span>Wet — High rainfall (&gt;15 mm/h)</span></li>
+            <li class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0"></span><span>Wilted — Heat (&gt;35°C) or Dry (&lt;50%)</span></li>
+            <li class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span><span>Windy — Wind &gt;25 km/h</span></li>
+            <li class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-yellow-400 shrink-0"></span><span>Disease / Pest Detected</span></li>
+            <li class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0"></span><span>C5 — Physical GPS &amp; Soil Sensor Node</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- CENTER COLUMN: Live Field Grid (Sector 4) + Real-Time Waveform -->
+      <div class="lg:col-span-6 space-y-5">
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Live Field Grid (Sector 4)</h2>
+              <div class="text-[11px] font-medium text-slate-500 flex items-center gap-1.5 mt-0.5">
+                <svg class="w-3 h-3 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+                </svg>
+                <span id="gridGpsHeader" class="font-mono">21.145800° N, 79.088200° E</span>
+              </div>
+            </div>
+
+            <span id="droneBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-bold tracking-wide bg-slate-100 text-slate-600 border-slate-200">
+              <span id="droneBadgeDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span id="droneBadgeText">DRONE DOCKED</span>
+            </span>
+          </div>
+
+          <!-- Drone Arena + 3x3 Interactive Field Grid -->
+          <div id="arena" class="relative rounded-2xl bg-slate-50/90 border border-slate-200/70 p-4 pt-3 overflow-hidden">
+            <div class="flex items-center justify-between mb-3">
+              <div class="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+                </svg>
+                <span>Autonomous Vision &amp; Precision Spray Zone</span>
+              </div>
+
+              <div id="droneDock" class="w-16 h-12 rounded-xl border-2 border-dashed border-slate-300 bg-white/90 flex items-center justify-center shadow-inner" title="Drone Charging Pad">
+                <span class="text-[10px] font-bold tracking-widest text-slate-400">PAD</span>
+              </div>
+            </div>
+
+            <!-- 3x3 Field Grid container -->
+            <div id="fieldGrid" class="grid grid-cols-3 gap-3 sm:gap-3.5"></div>
+
+            <!-- Autonomous Flying Quadcopter Overlay -->
+            <div id="droneOverlay" class="absolute top-0 left-0 z-30 pointer-events-none opacity-0"></div>
+          </div>
+
+          <!-- Bottom Action Bar -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <button id="btnInjectBlight" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] text-xs font-semibold text-slate-800 shadow-sm transition-all cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0"></span>
+              <span>Inject Fungal Blight</span>
+            </button>
+
+            <button id="btnInjectPest" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] text-xs font-semibold text-slate-800 shadow-sm transition-all cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"></span>
+              <span>Inject Pest Outbreak</span>
+            </button>
+
+            <button id="btnResolveClear" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f172a] hover:bg-slate-800 active:scale-[0.99] text-xs font-semibold text-white shadow-sm transition-all cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
+              </svg>
+              <span>Resolve &amp; Clear</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- REAL-TIME SENSOR TELEMETRY WAVEFORM Card -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">
+              REAL-TIME SENSOR WAVEFORM (VWC, TEMP &amp; RH)
+            </h2>
+            <span id="waveformSourceLabel" class="text-[11px] font-medium text-slate-500">Simulated 2s Telemetry Loop</span>
+          </div>
+          <div id="waveformContainer"></div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: GPS Node, Hardware Status & System Activity / Serial Monitor -->
+      <div class="lg:col-span-3 space-y-5">
+
+        <!-- GPS FIELD NODE Card -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 7 9 3 5 7l4 4"/><path d="m17 11 4 4-4 4-4-4"/><path d="m8 12 4 4 6-6-4-4Z"/><path d="m16 8 3-3"/><path d="M9 21a6 6 0 0 0-6-6"/>
+              </svg>
+              GPS FIELD NODE
+            </h2>
+            <span id="gpsBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold bg-slate-100 text-slate-600 border-slate-200">
+              <span id="gpsBadgeDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              <span id="gpsBadgeText">SIMULATED NODE</span>
+            </span>
+          </div>
+
+          <div class="rounded-xl bg-slate-50 border border-slate-200/75 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-500 font-medium">Latitude</span>
+              <span id="gpsLatVal" class="font-mono font-bold text-slate-800 tabular-nums">21.145800° N</span>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-500 font-medium">Longitude</span>
+              <span id="gpsLngVal" class="font-mono font-bold text-slate-800 tabular-nums">79.088200° E</span>
+            </div>
+            <div class="pt-1.5 border-t border-slate-200/70 flex items-center justify-between text-[11px]">
+              <span class="text-slate-500">Serial1 (Pins 18/19) • C5</span>
+              <span id="gpsSatsVal" class="font-bold text-indigo-600 tabular-nums">0 Sats</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnDeviceGps" type="button" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[11px] font-semibold text-slate-700 transition cursor-pointer" title="Use browser location if indoors without GPS satellite lock">
+              <svg class="w-3.5 h-3.5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+              </svg>
+              <span>Device GPS</span>
+            </button>
+
+            <a id="gpsMapLink" href="https://www.google.com/maps?q=21.1458,79.0882" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700 border border-indigo-200/70 transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              </svg>
+              <span>View Map</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- EDGE HARDWARE STATUS Card -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">EDGE HARDWARE STATUS</h2>
+            <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/>
+              <path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>
+            </svg>
+          </div>
+
+          <div class="divide-y divide-slate-100">
+            <div class="py-2.5 first:pt-0 flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-700">Water Pump</span>
+              <span id="hwWaterPump" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 text-slate-600">IDLE</span>
+            </div>
+
+            <div class="py-2.5 flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-700 flex items-center gap-1.5">
+                <svg id="hwBuzzerIcon" class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+                </svg>
+                Buzzer (Pin 8)
+              </span>
+              <span id="hwBuzzer" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 text-slate-600">OFF (LOW)</span>
+            </div>
+
+            <div class="py-2.5 flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-700">DHT11 (Pin 2)</span>
+              <span id="hwDht" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 text-slate-600">SIMULATED</span>
+            </div>
+
+            <div class="py-2.5 flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-700">N-Valve</span>
+              <span id="hwNValve" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 text-slate-600">CLOSED</span>
+            </div>
+
+            <div class="py-2.5 flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-700">P-Valve</span>
+              <span id="hwPValve" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 text-slate-600">CLOSED</span>
+            </div>
+
+            <div class="py-2.5 last:pb-0 flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-700">K-Valve</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 text-slate-600">CLOSED</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- SYSTEM ACTIVITY + SERIAL MONITOR Card -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">SYSTEM ACTIVITY</h2>
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5">
+              <button id="tabEventsBtn" type="button" class="px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer bg-white text-slate-900 shadow-sm">Events</button>
+              <button id="tabSerialBtn" type="button" class="px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer text-slate-500 hover:text-slate-700">Serial</button>
+            </div>
+          </div>
+
+          <div id="eventsLogContainer" class="activity-scroll max-h-[290px] overflow-y-auto pr-1 space-y-2"></div>
+          <div id="serialLogContainer" class="hidden activity-scroll max-h-[290px] overflow-y-auto rounded-xl bg-slate-950 border border-slate-800 p-3 font-mono text-[11px] text-emerald-400 space-y-1"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      window.addEventListener('error', function (ev) {
+        var b = document.getElementById('errorBanner');
+        if (b) {
+          b.classList.remove('hidden');
+          b.textContent = 'Dashboard Runtime Error: ' + (ev.message || ev);
+        }
+      });
+
+      // ---------- Helpers ----------
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function formatTimeHHMM(d) {
+        d = d || new Date();
+        return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+      }
+      function formatTimeHHMMSS(d) {
+        d = d || new Date();
+        return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+      }
+      function formatCoord(val, posDir, negDir) {
+        if (val === null || val === undefined || isNaN(val)) return '--';
+        var dir = val >= 0 ? posDir : negDir;
+        return Math.abs(val).toFixed(6) + '° ' + dir;
+      }
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ---------- Application State ----------
+      var state = {
+        waterConserved: 14700,
+        pesticideReduced: 69.5,
+        costSavings: 29081,
+
+        temperature: 22,
+        humidity: 58,
+        rainfall: 0,
+        windSpeed: 23,
+
+        moisture: 58,
+        rawMoistureAdc: null,
+        nitrogen: 57,
+        phosphorus: 52,
+
+        usbConnected: false,
+        usbConnecting: false,
+        sensorOverride: true,
+        dhtStatus: 'SIMULATED', // 'SIMULATED' | 'ONLINE' | 'ERROR'
+        buzzerActive: false,
+        packetCount: 0,
+        lastPacketTime: null,
+
+        gpsNode: {
+          status: 'SIMULATED', // 'SIMULATED' | 'SEARCHING' | 'LOCKED' | 'DEVICE_GPS'
+          lat: 21.1458,
+          lng: 79.0882,
+          satellites: 0,
+        },
+
+        weatherSyncing: false,
+        weatherSource: 'Local Edge Sensor',
+
+        cells: Array.from({ length: 9 }, function (_, i) {
+          return { id: i + 1, anomaly: null };
+        }),
+        droneStatus: 'DOCKED', // 'DOCKED' | 'EN_ROUTE' | 'SPRAYING'
+        targetCellId: null,
+
+        activityTab: 'events',
+        logs: [
+          { time: formatTimeHHMM(), type: 'info', message: 'Edge Node synchronized. Sector 4 vision & sensor bus online.' },
+          { time: formatTimeHHMM(), type: 'success', message: 'Closed-loop fertigation, Pin-8 buzzer & drone interlock armed.' },
+        ],
+        serialLines: [
+          '[System] Ready for Arduino Mega USB Serial (9600 baud).',
+        ],
+        telemetryHistory: [
+          { time: formatTimeHHMMSS(), moisture: 58, temp: 22, humidity: 58 },
+        ],
+      };
+
+      // Drag guards & edge-trigger flags
+      var dragging = { moisture: false, n: false, p: false };
+      var prevFlags = { nInjecting: false, pInjecting: false, buzzer: false, dhtErr: false, gpsLocked: false };
+      var missionTimers = [];
+
+      // Web Serial handles
+      var serialPort = null;
+      var serialReader = null;
+      var serialPipeDone = null;
+      var serialBuffer = '';
+
+      // ---------- DOM References ----------
+      var el = {
+        overrideToggleBtn: document.getElementById('overrideToggleBtn'),
+        overrideToggleText: document.getElementById('overrideToggleText'),
+        usbBtn: document.getElementById('usbBtn'),
+        usbBtnText: document.getElementById('usbBtnText'),
+        nodePingDot: document.getElementById('nodePingDot'),
+        nodeSolidDot: document.getElementById('nodeSolidDot'),
+        nodeStatusText: document.getElementById('nodeStatusText'),
+
+        kpiWater: document.getElementById('kpiWater'),
+        kpiWaterSub: document.getElementById('kpiWaterSub'),
+        kpiMoistureMini: document.getElementById('kpiMoistureMini'),
+        kpiPesticide: document.getElementById('kpiPesticide'),
+        kpiWeather: document.getElementById('kpiWeather'),
+        kpiWeatherIconWrap: document.getElementById('kpiWeatherIconWrap'),
+        kpiHumidity: document.getElementById('kpiHumidity'),
+        kpiWeatherSource: document.getElementById('kpiWeatherSource'),
+        kpiCost: document.getElementById('kpiCost'),
+
+        syncWeatherBtn: document.getElementById('syncWeatherBtn'),
+        syncWeatherIcon: document.getElementById('syncWeatherIcon'),
+        syncWeatherText: document.getElementById('syncWeatherText'),
+
+        tempSlider: document.getElementById('tempSlider'),
+        tempValLabel: document.getElementById('tempValLabel'),
+        tempDhtBadge: document.getElementById('tempDhtBadge'),
+
+        humSlider: document.getElementById('humSlider'),
+        humValLabel: document.getElementById('humValLabel'),
+        humDhtBadge: document.getElementById('humDhtBadge'),
+
+        rainSlider: document.getElementById('rainSlider'),
+        rainValLabel: document.getElementById('rainValLabel'),
+
+        windSlider: document.getElementById('windSlider'),
+        windValLabel: document.getElementById('windValLabel'),
+        windDangerBanner: document.getElementById('windDangerBanner'),
+        blightRiskBanner: document.getElementById('blightRiskBanner'),
+
+        moistureLiveBadge: document.getElementById('moistureLiveBadge'),
+        moistureDryBadge: document.getElementById('moistureDryBadge'),
+        moistureValLabel: document.getElementById('moistureValLabel'),
+        moistureBar: document.getElementById('moistureBar'),
+        rawAdcRow: document.getElementById('rawAdcRow'),
+        rawAdcVal: document.getElementById('rawAdcVal'),
+        moistureSlider: document.getElementById('moistureSlider'),
+
+        nAutoBadge: document.getElementById('nAutoBadge'),
+        nValLabel: document.getElementById('nValLabel'),
+        nBar: document.getElementById('nBar'),
+        nSlider: document.getElementById('nSlider'),
+
+        pAutoBadge: document.getElementById('pAutoBadge'),
+        pValLabel: document.getElementById('pValLabel'),
+        pBar: document.getElementById('pBar'),
+        pSlider: document.getElementById('pSlider'),
+
+        gridGpsHeader: document.getElementById('gridGpsHeader'),
+        droneBadge: document.getElementById('droneBadge'),
+        droneBadgeDot: document.getElementById('droneBadgeDot'),
+        droneBadgeText: document.getElementById('droneBadgeText'),
+
+        arena: document.getElementById('arena'),
+        droneDock: document.getElementById('droneDock'),
+        fieldGrid: document.getElementById('fieldGrid'),
+        droneOverlay: document.getElementById('droneOverlay'),
+
+        btnInjectBlight: document.getElementById('btnInjectBlight'),
+        btnInjectPest: document.getElementById('btnInjectPest'),
+        btnResolveClear: document.getElementById('btnResolveClear'),
+
+        waveformSourceLabel: document.getElementById('waveformSourceLabel'),
+        waveformContainer: document.getElementById('waveformContainer'),
+
+        gpsBadge: document.getElementById('gpsBadge'),
+        gpsBadgeDot: document.getElementById('gpsBadgeDot'),
+        gpsBadgeText: document.getElementById('gpsBadgeText'),
+        gpsLatVal: document.getElementById('gpsLatVal'),
+        gpsLngVal: document.getElementById('gpsLngVal'),
+        gpsSatsVal: document.getElementById('gpsSatsVal'),
+        btnDeviceGps: document.getElementById('btnDeviceGps'),
+        gpsMapLink: document.getElementById('gpsMapLink'),
+
+        hwWaterPump: document.getElementById('hwWaterPump'),
+        hwBuzzerIcon: document.getElementById('hwBuzzerIcon'),
+        hwBuzzer: document.getElementById('hwBuzzer'),
+        hwDht: document.getElementById('hwDht'),
+        hwNValve: document.getElementById('hwNValve'),
+        hwPValve: document.getElementById('hwPValve'),
+
+        tabEventsBtn: document.getElementById('tabEventsBtn'),
+        tabSerialBtn: document.getElementById('tabSerialBtn'),
+        eventsLogContainer: document.getElementById('eventsLogContainer'),
+        serialLogContainer: document.getElementById('serialLogContainer'),
+      };
+
+      // ---------- Logging & Telemetry ----------
+      function addLog(type, message) {
+        state.logs.unshift({ time: formatTimeHHMM(), type: type, message: message });
+        if (state.logs.length > 50) state.logs.length = 50;
+        renderLogs();
+      }
+
+      function pushSerialLine(line) {
+        state.serialLines.unshift('[' + formatTimeHHMMSS() + '] ' + line);
+        if (state.serialLines.length > 80) state.serialLines.length = 80;
+        renderLogs();
+      }
+
+      function pushTelemetryPoint(m, t, h) {
+        state.telemetryHistory.push({
+          time: formatTimeHHMMSS(),
+          moisture: Math.round(m),
+          temp: Number(Number(t).toFixed(1)),
+          humidity: Math.round(h),
+        });
+        if (state.telemetryHistory.length > 20) state.telemetryHistory.shift();
+        renderWaveform();
+      }
+
+      // ---------- SVG Builders ----------
+      function buildPlantSvg(temp, windSpeed, anomaly, isDryAlert) {
+        var isWilted = temp > 35 || isDryAlert;
+        var isWindy = windSpeed > 25;
+        var isBlight = anomaly === 'blight';
+        var isPest = anomaly === 'pest';
+
+        var leafMain = isBlight ? '#eab308' : isWilted ? '#84cc16' : '#16a34a';
+        var leafLight = isBlight ? '#facc15' : isWilted ? '#a3e635' : '#22c55e';
+        var stemColor = isBlight ? '#a16207' : isWilted ? '#65a30d' : '#15803d';
+        var soilTop = isDryAlert ? '#9a5b25' : '#78350f';
+        var soilBottom = isDryAlert ? '#7c4519' : '#5c280a';
+        var groupStyle = (isWilted && !isWindy)
+          ? 'transform: rotate(9deg) translateY(3px); transform-origin: 50px 80px; transition: transform 0.45s ease;'
+          : 'transform-origin: 50px 80px; transition: transform 0.45s ease;';
+
+        var blightHtml = isBlight
+          ? '<g><circle cx="35" cy="57" r="3" fill="#ea580c" opacity="0.92"/><circle cx="65" cy="53" r="2.7" fill="#c2410c" opacity="0.9"/><circle cx="39" cy="40" r="2.2" fill="#ea580c" opacity="0.85"/><circle cx="62" cy="39" r="2.3" fill="#f97316" opacity="0.9"/></g>'
+          : '';
+        var pestHtml = isPest
+          ? '<g><g transform="translate(33,53)"><ellipse cx="0" cy="0" rx="3.4" ry="2.4" fill="#1d4ed8"/><circle cx="3" cy="-0.5" r="1.4" fill="#1e3a8a"/></g><g transform="translate(66,48)"><ellipse cx="0" cy="0" rx="3.2" ry="2.2" fill="#2563eb"/><circle cx="-2.8" cy="-0.5" r="1.3" fill="#1e3a8a"/></g><g transform="translate(52,29)"><ellipse cx="0" cy="0" rx="2.6" ry="1.9" fill="#1d4ed8"/></g></g>'
+          : '';
+
+        return (
+          '<svg viewBox="0 0 100 100" class="w-full h-full select-none pointer-events-none" aria-hidden="true">' +
+            '<ellipse cx="50" cy="81" rx="22" ry="4" fill="rgba(15,23,42,0.14)"/>' +
+            '<path d="M 12 80 Q 32 72 50 75 Q 70 72 88 80 L 88 94 Q 50 96 12 94 Z" fill="' + soilTop + '"/>' +
+            '<path d="M 14 84 Q 36 79 50 81 Q 68 79 86 84 L 86 94 Q 50 96 14 94 Z" fill="' + soilBottom + '"/>' +
+            '<circle cx="28" cy="87" r="1.7" fill="#92400e"/><circle cx="65" cy="86" r="2" fill="#92400e"/><circle cx="48" cy="90" r="1.4" fill="#92400e"/>' +
+            '<g class="' + (isWindy ? 'animate-wind-sway' : '') + '" style="' + groupStyle + '">' +
+              '<path d="' + (isWilted ? 'M 50 80 Q 56 60 55 38' : 'M 50 80 Q 49 58 50 34') + '" fill="none" stroke="' + stemColor + '" stroke-width="4.2" stroke-linecap="round"/>' +
+              '<path d="' + (isWilted ? 'M 51 64 Q 30 62 24 72 Q 36 74 51 67 Z' : 'M 50 64 Q 30 50 22 57 Q 32 68 50 66 Z') + '" fill="' + leafMain + '"/>' +
+              '<path d="' + (isWilted ? 'M 52 60 Q 72 60 79 71 Q 66 72 52 63 Z' : 'M 50 60 Q 70 46 78 54 Q 68 65 50 62 Z') + '" fill="' + leafLight + '"/>' +
+              '<path d="' + (isWilted ? 'M 53 47 Q 34 48 29 58 Q 40 58 53 50 Z' : 'M 50 47 Q 34 32 27 39 Q 36 50 50 49 Z') + '" fill="' + leafLight + '"/>' +
+              '<path d="' + (isWilted ? 'M 54 45 Q 72 47 76 57 Q 65 56 54 48 Z' : 'M 50 45 Q 67 30 74 37 Q 64 48 50 47 Z') + '" fill="' + leafMain + '"/>' +
+              '<path d="' + (isWilted ? 'M 55 38 Q 61 28 65 36 Q 60 42 55 38 Z' : 'M 50 35 Q 45 21 50 18 Q 55 21 50 35 Z') + '" fill="' + leafLight + '"/>' +
+              blightHtml + pestHtml +
+            '</g>' +
+          '</svg>'
+        );
+      }
+
+      function buildDroneHtml(status) {
+        var isFlying = status === 'EN_ROUTE' || status === 'SPRAYING';
+        var isSpraying = status === 'SPRAYING';
+        var sprayRing = isSpraying
+          ? '<div class="absolute inset-0 flex items-center justify-center">' +
+              '<div class="w-24 h-24 rounded-full bg-emerald-400/20 animate-spray-pulse absolute"></div>' +
+              '<svg viewBox="0 0 100 100" class="w-24 h-24 animate-spray-ring">' +
+                '<circle cx="50" cy="50" r="43" fill="none" stroke="#10b981" stroke-width="2.5" stroke-dasharray="7 5"/>' +
+                '<circle cx="50" cy="50" r="31" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.75"/>' +
+              '</svg>' +
+            '</div>'
+          : '';
+
+        var rotors = [
+          [17, 17], [63, 17], [17, 63], [63, 63]
+        ].map(function (pos) {
+          return (
+            '<g transform="translate(' + pos[0] + ',' + pos[1] + ')">' +
+              '<circle cx="0" cy="0" r="11" fill="' + (isFlying ? 'rgba(59,130,246,0.14)' : 'rgba(148,163,184,0.15)') + '" stroke="#475569" stroke-width="1.5"/>' +
+              '<g class="' + (isFlying ? 'animate-rotor' : '') + '">' +
+                '<line x1="-8" y1="0" x2="8" y2="0" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>' +
+                '<line x1="0" y1="-8" x2="0" y2="8" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>' +
+              '</g>' +
+              '<circle cx="0" cy="0" r="2.5" fill="#0f172a"/>' +
+            '</g>'
+          );
+        }).join('');
+
+        var ledColor = isSpraying ? '#10b981' : status === 'EN_ROUTE' ? '#3b82f6' : '#94a3b8';
+
+        return (
+          '<div class="relative flex items-center justify-center w-24 h-24 pointer-events-none select-none">' +
+            sprayRing +
+            '<svg viewBox="0 0 80 80" class="w-14 h-14 relative z-10 drop-shadow-md transition-transform duration-300 ' + (isFlying ? 'scale-110' : 'scale-95') + '">' +
+              '<line x1="18" y1="18" x2="62" y2="62" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>' +
+              '<line x1="62" y1="18" x2="18" y2="62" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>' +
+              rotors +
+              '<rect x="30" y="28" width="20" height="24" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>' +
+              '<rect x="34" y="32" width="12" height="10" rx="3" fill="#1e293b"/>' +
+              '<circle cx="40" cy="46" r="3" fill="' + ledColor + '"/>' +
+            '</svg>' +
+          '</div>'
+        );
+      }
+
+      // ---------- Rendering Functions ----------
+      function renderWaveform() {
+        var isLive = state.usbConnected && state.sensorOverride;
+        el.waveformSourceLabel.textContent = isLive
+          ? 'USB Telemetry • Last pkt ' + (state.lastPacketTime || '--')
+          : 'Simulated 2s Telemetry Loop';
+
+        var width = 620, height = 165, padL = 32, padR = 12, padT = 12, padB = 22;
+        var plotW = width - padL - padR, plotH = height - padT - padB;
+        var pts = state.telemetryHistory.length > 0
+          ? state.telemetryHistory
+          : [{ time: '--:--', moisture: 58, temp: 22, humidity: 58 }];
+        var denom = Math.max(1, pts.length - 1);
+
+        function xFor(i) { return padL + (pts.length === 1 ? plotW : (i / denom) * plotW); }
+        function yFor(v) {
+          var c = Math.max(0, Math.min(100, Number(v) || 0));
+          return padT + plotH - (c / 100) * plotH;
+        }
+        function buildLine(key) {
+          return pts.map(function (pt, i) { return xFor(i).toFixed(1) + ',' + yFor(pt[key]).toFixed(1); }).join(' ');
+        }
+
+        var mLine = buildLine('moisture');
+        var tLine = buildLine('temp');
+        var hLine = buildLine('humidity');
+        var mArea = padL + ',' + (padT + plotH) + ' ' + mLine + ' ' + xFor(pts.length - 1).toFixed(1) + ',' + (padT + plotH);
+        var latest = pts[pts.length - 1];
+
+        var gridHtml = [0, 25, 50, 75, 100].map(function (tick) {
+          var y = yFor(tick).toFixed(1);
+          var isThresh = tick === 50;
+          return (
+            '<line x1="' + padL + '" y1="' + y + '" x2="' + (width - padR) + '" y2="' + y + '" stroke="' + (isThresh ? '#fda4af' : '#e2e8f0') + '" stroke-width="' + (isThresh ? '1.3' : '1') + '"' + (isThresh ? ' stroke-dasharray="5 4"' : '') + '/>' +
+            '<text x="' + (padL - 6) + '" y="' + (Number(y) + 3) + '" text-anchor="end" font-size="9.5" fill="' + (isThresh ? '#e11d48' : '#64748b') + '" font-weight="' + (isThresh ? '700' : '500') + '">' + tick + '</text>'
+          );
+        }).join('');
+
+        var xLabels = pts.length > 1
+          ? '<text x="' + padL + '" y="' + (height - 5) + '" font-size="9.5" fill="#64748b">' + escapeHtml(pts[0].time) + '</text>' +
+            '<text x="' + (padL + plotW / 2) + '" y="' + (height - 5) + '" text-anchor="middle" font-size="9.5" fill="#64748b">' + escapeHtml(pts[Math.floor(pts.length / 2)].time) + '</text>' +
+            '<text x="' + (width - padR) + '" y="' + (height - 5) + '" text-anchor="end" font-size="9.5" fill="#0f172a" font-weight="600">' + escapeHtml(latest.time) + (isLive ? ' (USB)' : ' (SIM)') + '</text>'
+          : '';
+
+        el.waveformContainer.innerHTML =
+          '<div class="space-y-2.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+              '<div class="flex flex-wrap items-center gap-3">' +
+                '<span class="inline-flex items-center gap-1.5 font-semibold text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Soil VWC: <span class="tabular-nums text-blue-600">' + latest.moisture + '%</span></span>' +
+                '<span class="inline-flex items-center gap-1.5 font-semibold text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Temp: <span class="tabular-nums text-orange-600">' + Number(latest.temp).toFixed(1) + '°C</span></span>' +
+                '<span class="inline-flex items-center gap-1.5 font-semibold text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>Humidity: <span class="tabular-nums text-cyan-600">' + Math.round(latest.humidity) + '%</span></span>' +
+              '</div>' +
+              '<span class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-rose-600"><span class="w-3 border-t-2 border-dashed border-rose-400"></span>50% Buzzer / Pump Threshold</span>' +
+            '</div>' +
+            '<div class="w-full overflow-hidden rounded-xl bg-slate-50/90 border border-slate-200/70 p-2">' +
+              '<svg viewBox="0 0 ' + width + ' ' + height + '" class="w-full h-40 select-none">' +
+                '<defs><linearGradient id="moistureGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity="0.24"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0.01"/></linearGradient></defs>' +
+                gridHtml +
+                '<polygon points="' + mArea + '" fill="url(#moistureGrad)"/>' +
+                '<polyline fill="none" stroke="#06b6d4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" points="' + hLine + '"/>' +
+                '<polyline fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + tLine + '"/>' +
+                '<polyline fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="' + mLine + '"/>' +
+                '<circle cx="' + xFor(pts.length - 1).toFixed(1) + '" cy="' + yFor(latest.moisture).toFixed(1) + '" r="3.8" fill="' + (latest.moisture < 50 ? '#e11d48' : '#2563eb') + '" stroke="#ffffff" stroke-width="1.5"/>' +
+                '<circle cx="' + xFor(pts.length - 1).toFixed(1) + '" cy="' + yFor(latest.temp).toFixed(1) + '" r="3.2" fill="#f97316" stroke="#ffffff" stroke-width="1.4"/>' +
+                xLabels +
+              '</svg>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderGrid() {
+        var isWet = state.rainfall > 15;
+        var isHot = state.temperature > 35;
+        var isWind = state.windSpeed > 25;
+        var isDryAlert = state.moisture < 50;
+
+        var html = state.cells.map(function (cell) {
+          var hasAnomaly = cell.anomaly !== null;
+          var isAnchor = cell.id === 5;
+          var cellBg = isWet
+            ? 'bg-teal-100/75 border-sky-300/80'
+            : (isHot || isDryAlert)
+              ? 'bg-lime-100/85 border-amber-300/80'
+              : 'bg-emerald-50/95 border-emerald-200/80';
+
+          var ring = hasAnomaly
+            ? (cell.anomaly === 'blight'
+              ? 'ring-2 ring-amber-400 border-amber-400 shadow-md shadow-amber-100'
+              : 'ring-2 ring-blue-400 border-blue-400 shadow-md shadow-blue-100')
+            : (isAnchor && isDryAlert ? 'ring-2 ring-rose-400 border-rose-300' : '');
+
+          var nodeBadge = isAnchor
+            ? '<span class="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold shadow-sm border ' +
+              (state.usbConnected ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-white/90 text-indigo-700 border-indigo-200') +
+              '" title="Physical Arduino Multi-Sensor &amp; GPS Node Anchor"><span class="w-1.5 h-1.5 rounded-full ' +
+              (state.usbConnected ? 'bg-emerald-300 animate-ping' : 'bg-indigo-500') + '"></span>NODE</span>'
+            : '';
+
+          var anomalyPill = hasAnomaly
+            ? '<span class="absolute top-2 right-2 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold shadow-sm ' +
+              (cell.anomaly === 'blight' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-100 text-blue-800 border border-blue-300') +
+              '"><span class="w-1.5 h-1.5 rounded-full animate-pulse ' +
+              (cell.anomaly === 'blight' ? 'bg-orange-500' : 'bg-blue-600') + '"></span>' +
+              (cell.anomaly === 'blight' ? 'Blight' : 'Pest') + '</span>'
+            : '';
+
+          var rainHtml = isWet
+            ? '<div class="absolute inset-0 pointer-events-none overflow-hidden z-10">' +
+              [15, 34, 54, 72, 86].map(function (pct, idx) {
+                return '<span class="absolute top-0 w-0.5 h-3.5 rounded-full bg-sky-500/55 animate-rain" style="left:' + pct + '%;animation-delay:' + (idx * 0.16) + 's"></span>';
+              }).join('') + '</div>'
+            : '';
+
+          var windHtml = isWind
+            ? '<div class="absolute inset-0 pointer-events-none overflow-hidden z-10">' +
+              '<div class="w-8 h-0.5 bg-slate-400/55 rounded-full absolute top-1/3 left-2 animate-gust"></div>' +
+              '<div class="w-10 h-0.5 bg-slate-400/45 rounded-full absolute top-1/2 left-4 animate-gust" style="animation-delay:0.45s"></div>' +
+              '</div>'
+            : '';
+
+          return (
+            '<div data-cell-id="' + cell.id + '" class="relative aspect-square rounded-xl border overflow-hidden transition-all duration-500 ' + cellBg + ' ' + ring + '">' +
+              '<span class="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded-md bg-white/85 backdrop-blur-sm text-[10px] font-bold text-slate-600 border border-slate-200/70">C' + cell.id + '</span>' +
+              nodeBadge + anomalyPill + rainHtml + windHtml +
+              buildPlantSvg(state.temperature, state.windSpeed, cell.anomaly, isDryAlert) +
+            '</div>'
+          );
+        }).join('');
+
+        el.fieldGrid.innerHTML = html;
+        updateDronePosition();
+      }
+
+      function updateDronePosition() {
+        var targetEl = (state.droneStatus === 'DOCKED' || state.targetCellId === null)
+          ? el.droneDock
+          : el.fieldGrid.querySelector('[data-cell-id="' + state.targetCellId + '"]');
+        if (!targetEl || !el.arena) return;
+
+        var arenaRect = el.arena.getBoundingClientRect();
+        var targetRect = targetEl.getBoundingClientRect();
+        var x = targetRect.left - arenaRect.left + targetRect.width / 2 - 48;
+        var y = targetRect.top - arenaRect.top + targetRect.height / 2 - 48;
+
+        el.droneOverlay.style.transform = 'translate3d(' + x.toFixed(1) + 'px, ' + y.toFixed(1) + 'px, 0)';
+        el.droneOverlay.classList.remove('opacity-0');
+      }
+
+      function renderDrone() {
+        el.droneOverlay.innerHTML = buildDroneHtml(state.droneStatus);
+
+        if (state.droneStatus === 'SPRAYING') {
+          el.droneBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-bold tracking-wide bg-emerald-50 text-emerald-700 border-emerald-200';
+          el.droneBadgeDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-ping';
+          el.droneBadgeText.textContent = 'SPRAYING';
+        } else if (state.droneStatus === 'EN_ROUTE') {
+          el.droneBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-bold tracking-wide bg-blue-50 text-blue-700 border-blue-200';
+          el.droneBadgeDot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse';
+          el.droneBadgeText.textContent = 'EN ROUTE';
+        } else {
+          el.droneBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-bold tracking-wide bg-slate-100 text-slate-600 border-slate-200';
+          el.droneBadgeDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          el.droneBadgeText.textContent = 'DRONE DOCKED';
+        }
+
+        updateDronePosition();
+      }
+
+      function renderLogs() {
+        var styleMap = {
+          red: 'bg-red-50/90 border-red-200/80 text-red-700',
+          orange: 'bg-orange-50/90 border-orange-200/80 text-orange-700',
+          blue: 'bg-blue-50/90 border-blue-200/80 text-blue-700',
+          success: 'bg-emerald-50/80 border-emerald-200/70 text-emerald-700',
+          info: 'bg-slate-50 border-slate-200/70 text-slate-600',
+        };
+
+        el.eventsLogContainer.innerHTML = state.logs.map(function (entry) {
+          var cls = styleMap[entry.type] || styleMap.info;
+          return (
+            '<div class="rounded-xl border px-3 py-2 text-xs leading-snug ' + cls + '">' +
+              '<div class="flex items-start gap-2">' +
+                '<span class="font-mono text-[11px] opacity-75 shrink-0 pt-0.5">' + escapeHtml(entry.time) + '</span>' +
+                '<span class="font-medium">' + escapeHtml(entry.message) + '</span>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        el.serialLogContainer.innerHTML = state.serialLines.map(function (line) {
+          return '<div class="break-all leading-relaxed">' + escapeHtml(line) + '</div>';
+        }).join('');
+
+        if (state.activityTab === 'events') {
+          el.eventsLogContainer.classList.remove('hidden');
+          el.serialLogContainer.classList.add('hidden');
+          el.tabEventsBtn.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer bg-white text-slate-900 shadow-sm';
+          el.tabSerialBtn.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer text-slate-500 hover:text-slate-700';
+        } else {
+          el.eventsLogContainer.classList.add('hidden');
+          el.serialLogContainer.classList.remove('hidden');
+          el.tabEventsBtn.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer text-slate-500 hover:text-slate-700';
+          el.tabSerialBtn.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer bg-white text-slate-900 shadow-sm';
+        }
+      }
+
+      function renderUI() {
+        var isLive = state.usbConnected && state.sensorOverride;
+        var isDry = state.moisture < 50;
+        var isWindDanger = state.windSpeed > 25;
+        var isHighBlightRisk = state.humidity >= 75 && state.temperature >= 18 && state.temperature <= 33;
+        var weatherCondition = state.rainfall > 0 ? 'Raining' : state.temperature > 35 ? 'Heatwave' : state.humidity > 78 ? 'Humid' : 'Clear';
+        var waterPumpStatus = state.rainfall > 0 ? 'OFF (RAIN)' : isDry ? 'ACTIVE' : 'IDLE';
+        var nInjecting = state.nitrogen < 25;
+        var pInjecting = state.phosphorus < 25;
+
+        // Header controls
+        if (state.usbConnected) {
+          el.overrideToggleBtn.classList.remove('hidden');
+          el.overrideToggleBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ' +
+            (state.sensorOverride ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100' : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100');
+          el.overrideToggleText.textContent = state.sensorOverride ? 'Live Sensor Lock: ON' : 'Manual Pitch Override';
+
+          el.usbBtn.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm transition-all cursor-pointer bg-blue-600 hover:bg-blue-700 text-white border border-blue-600';
+          el.usbBtnText.textContent = 'Disconnect Arduino USB';
+          el.nodePingDot.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75';
+          el.nodeSolidDot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500';
+          el.nodeStatusText.textContent = 'Edge Node: USB Live (' + state.packetCount + ' pkts)';
+        } else {
+          el.overrideToggleBtn.classList.add('hidden');
+          el.usbBtn.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm transition-all cursor-pointer bg-[#0f172a] hover:bg-slate-800 text-white border border-slate-900';
+          el.usbBtnText.textContent = state.usbConnecting ? 'Connecting...' : 'Connect Arduino USB';
+          el.nodePingDot.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+          el.nodeSolidDot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
+          el.nodeStatusText.textContent = 'Edge Node: Online (Sim)';
+        }
+        el.usbBtn.disabled = state.usbConnecting;
+
+        // KPIs
+        el.kpiWater.textContent = state.waterConserved.toLocaleString('en-US') + ' L';
+        el.kpiWaterSub.textContent = isDry ? 'Irrigation Active' : 'Passive saving';
+        el.kpiMoistureMini.textContent = 'VWC ' + state.moisture + '%';
+        el.kpiPesticide.textContent = state.pesticideReduced.toFixed(1) + ' %';
+
+        var tempStr = Number(state.temperature).toFixed(1).replace(/\.0$/, '');
+        el.kpiWeather.textContent = tempStr + '°C • ' + weatherCondition;
+        el.kpiHumidity.textContent = Math.round(state.humidity) + '%';
+        el.kpiWeatherSource.textContent = state.weatherSource;
+        el.kpiWeatherIconWrap.className = 'w-8 h-8 rounded-lg flex items-center justify-center ' + (
+          state.rainfall > 0 ? 'bg-blue-50 text-blue-600' : state.temperature > 35 ? 'bg-orange-50 text-orange-600' : 'bg-amber-50 text-amber-500'
+        );
+        el.kpiCost.textContent = '₹ ' + state.costSavings.toLocaleString('en-IN');
+
+        // Weather Engine
+        el.syncWeatherBtn.disabled = state.weatherSyncing;
+        el.syncWeatherText.textContent = state.weatherSyncing ? 'Syncing' : 'Live Weather';
+        if (state.weatherSyncing) el.syncWeatherIcon.classList.add('animate-spin');
+        else el.syncWeatherIcon.classList.remove('animate-spin');
+
+        var dhtLocked = isLive && state.dhtStatus === 'ONLINE';
+        el.tempValLabel.textContent = tempStr + '°C';
+        el.tempSlider.value = state.temperature;
+        el.tempSlider.disabled = dhtLocked;
+        el.tempDhtBadge.classList.toggle('hidden', !dhtLocked);
+
+        el.humValLabel.textContent = Math.round(state.humidity) + '%';
+        el.humSlider.value = Math.round(state.humidity);
+        el.humSlider.disabled = dhtLocked;
+        el.humDhtBadge.classList.toggle('hidden', !dhtLocked);
+
+        el.rainValLabel.textContent = state.rainfall + ' mm/h';
+        el.rainSlider.value = state.rainfall;
+
+        el.windValLabel.textContent = state.windSpeed + ' km/h';
+        el.windValLabel.className = 'font-semibold tabular-nums ' + (isWindDanger ? 'text-red-600' : 'text-slate-800');
+        el.windSlider.value = state.windSpeed;
+        el.windDangerBanner.classList.toggle('hidden', !isWindDanger);
+        el.blightRiskBanner.classList.toggle('hidden', !isHighBlightRisk);
+
+        // Soil Elements
+        el.moistureLiveBadge.classList.toggle('hidden', !isLive);
+        el.moistureDryBadge.classList.toggle('hidden', !isDry);
+        el.moistureValLabel.textContent = state.moisture + '%';
+        el.moistureValLabel.className = 'font-semibold tabular-nums ' + (isDry ? 'text-rose-600' : 'text-blue-600');
+        el.moistureBar.style.width = state.moisture + '%';
+        el.moistureBar.className = 'h-full rounded-full transition-all duration-500 ' + (isDry ? 'bg-rose-500' : 'bg-blue-500');
+
+        el.rawAdcRow.classList.toggle('hidden', !isLive);
+        el.moistureSlider.classList.toggle('hidden', isLive);
+        if (isLive) {
+          el.rawAdcVal.textContent = state.rawMoistureAdc !== null ? String(state.rawMoistureAdc) : '--';
+        } else if (!dragging.moisture) {
+          el.moistureSlider.value = state.moisture;
+        }
+
+        el.nAutoBadge.classList.toggle('hidden', !nInjecting);
+        el.nValLabel.textContent = state.nitrogen + '%';
+        el.nBar.style.width = state.nitrogen + '%';
+        if (!dragging.n) el.nSlider.value = state.nitrogen;
+
+        el.pAutoBadge.classList.toggle('hidden', !pInjecting);
+        el.pValLabel.textContent = state.phosphorus + '%';
+        el.pBar.style.width = state.phosphorus + '%';
+        if (!dragging.p) el.pSlider.value = state.phosphorus;
+
+        // GPS Node
+        var gps = state.gpsNode;
+        var latText = gps.status === 'SEARCHING' ? 'Acquiring...' : formatCoord(gps.lat, 'N', 'S');
+        var lngText = gps.status === 'SEARCHING' ? 'Acquiring...' : formatCoord(gps.lng, 'E', 'W');
+        el.gpsLatVal.textContent = latText;
+        el.gpsLngVal.textContent = lngText;
+        el.gpsSatsVal.textContent = gps.satellites + ' Sats';
+        el.gridGpsHeader.textContent = gps.status === 'SEARCHING' ? 'GPS Searching for Satellites...' : (latText + ', ' + lngText);
+        if (gps.lat !== null && gps.lng !== null) {
+          el.gpsMapLink.href = 'https://www.google.com/maps?q=' + gps.lat + ',' + gps.lng;
+        }
+
+        if (gps.status === 'LOCKED') {
+          el.gpsBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200';
+          el.gpsBadgeDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+          el.gpsBadgeText.textContent = 'LOCKED (' + gps.satellites + ' SATS)';
+        } else if (gps.status === 'DEVICE_GPS') {
+          el.gpsBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold bg-blue-50 text-blue-700 border-blue-200';
+          el.gpsBadgeDot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500';
+          el.gpsBadgeText.textContent = 'DEVICE GPS';
+        } else if (gps.status === 'SEARCHING') {
+          el.gpsBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold bg-amber-50 text-amber-700 border-amber-200';
+          el.gpsBadgeDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping';
+          el.gpsBadgeText.textContent = 'SEARCHING SATS...';
+        } else {
+          el.gpsBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold bg-slate-100 text-slate-600 border-slate-200';
+          el.gpsBadgeDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+          el.gpsBadgeText.textContent = 'SIMULATED NODE';
+        }
+
+        // Edge Hardware Status
+        el.hwWaterPump.textContent = waterPumpStatus;
+        el.hwWaterPump.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide ' + (
+          waterPumpStatus === 'OFF (RAIN)' ? 'bg-sky-50 text-sky-700 border border-sky-200'
+            : waterPumpStatus === 'ACTIVE' ? 'bg-blue-600 text-white'
+              : 'bg-slate-100 text-slate-600'
+        );
+
+        el.hwBuzzer.textContent = state.buzzerActive ? 'ACTIVE (HIGH)' : 'OFF (LOW)';
+        el.hwBuzzer.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide ' + (
+          state.buzzerActive ? 'bg-rose-100 text-rose-700 border border-rose-300 animate-pulse' : 'bg-slate-100 text-slate-600'
+        );
+        el.hwBuzzerIcon.setAttribute('class', 'w-3.5 h-3.5 ' + (state.buzzerActive ? 'text-rose-600 animate-bounce' : 'text-slate-400'));
+
+        el.hwDht.textContent = state.dhtStatus;
+        el.hwDht.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide ' + (
+          state.dhtStatus === 'ONLINE' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+            : state.dhtStatus === 'ERROR' ? 'bg-amber-100 text-amber-800 border border-amber-300'
+              : 'bg-slate-100 text-slate-600'
+        );
+
+        el.hwNValve.textContent = nInjecting ? 'INJECTING' : 'CLOSED';
+        el.hwNValve.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide ' + (
+          nInjecting ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'
+        );
+
+        el.hwPValve.textContent = pInjecting ? 'INJECTING' : 'CLOSED';
+        el.hwPValve.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide ' + (
+          pInjecting ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-slate-100 text-slate-600'
+        );
+
+        renderGrid();
+      }
+
+      // ---------- Drone Mission State Machine ----------
+      function clearMissionTimers() {
+        missionTimers.forEach(function (t) { clearTimeout(t); });
+        missionTimers = [];
+      }
+
+      function dispatchDroneToCell(cellId) {
+        if (state.windSpeed > 25) {
+          addLog('red', 'WIND OVERRIDE: Drone grounded (' + state.windSpeed + ' km/h).');
+          return;
+        }
+        if (state.droneStatus !== 'DOCKED') return;
+
+        clearMissionTimers();
+        addLog('orange', 'Vision Anomaly (Cell ' + cellId + '). Deploying Drone.');
+        state.droneStatus = 'EN_ROUTE';
+        state.targetCellId = cellId;
+        renderDrone();
+
+        var flyTimer = setTimeout(function () {
+          if (state.windSpeed > 25) return;
+          state.droneStatus = 'SPRAYING';
+          renderDrone();
+          addLog('blue', 'Releasing precision payload on Cell ' + cellId + '.');
+
+          var sprayTimer = setTimeout(function () {
+            if (state.windSpeed > 25) return;
+
+            state.cells = state.cells.map(function (c) {
+              return c.id === cellId ? { id: c.id, anomaly: null } : c;
+            });
+            state.pesticideReduced = Math.min(99.5, Number((state.pesticideReduced + 0.5).toFixed(1)));
+            state.costSavings += 185;
+            addLog('success', 'Cell ' + cellId + ' treated. +0.5% pesticide saved (₹ 185 ROI).');
+
+            state.droneStatus = 'DOCKED';
+            state.targetCellId = null;
+            renderDrone();
+            renderUI();
+
+            var nextTimer = setTimeout(function () {
+              if (state.windSpeed <= 25 && state.droneStatus === 'DOCKED') {
+                var nextInfected = state.cells.find(function (c) { return c.anomaly !== null; });
+                if (nextInfected) dispatchDroneToCell(nextInfected.id);
+              }
+            }, 850);
+            missionTimers.push(nextTimer);
+          }, 2500);
+          missionTimers.push(sprayTimer);
+        }, 1200);
+        missionTimers.push(flyTimer);
+      }
+
+      function checkWindInterlock() {
+        if (state.windSpeed > 25) {
+          if (state.droneStatus !== 'DOCKED') {
+            clearMissionTimers();
+            state.droneStatus = 'DOCKED';
+            state.targetCellId = null;
+            renderDrone();
+            addLog('red', 'HIGH WIND ALARM: Aborting mission.');
+          }
+        } else if (state.droneStatus === 'DOCKED') {
+          var pending = state.cells.find(function (c) { return c.anomaly !== null; });
+          if (pending) dispatchDroneToCell(pending.id);
+        }
+      }
+
+      function syncSimBuzzer() {
+        if (state.usbConnected && state.sensorOverride) return;
+        var isDry = state.moisture < 50;
+        state.buzzerActive = isDry;
+        if (isDry && !prevFlags.buzzer) {
+          addLog('red', 'DRY SOIL ALERT: Moisture at ' + state.moisture + '% (<50%). Pin 8 Buzzer ACTIVE.');
+        } else if (!isDry && prevFlags.buzzer) {
+          addLog('success', 'Moisture optimal (' + state.moisture + '%). Pin 8 Buzzer OFF.');
+        }
+        prevFlags.buzzer = isDry;
+      }
+
+      function checkFertigationLogs() {
+        var nLow = state.nitrogen < 25;
+        var pLow = state.phosphorus < 25;
+        if (nLow && !prevFlags.nInjecting) addLog('info', 'Nitrogen below 25%. N-Valve switched to INJECTING.');
+        if (pLow && !prevFlags.pInjecting) addLog('info', 'Phosphorus below 25%. P-Valve switched to INJECTING.');
+        prevFlags.nInjecting = nLow;
+        prevFlags.pInjecting = pLow;
+      }
+
+      // ---------- Arduino Serial Parser ----------
+      function parseArduinoLine(rawLine) {
+        var line = rawLine.trim();
+        if (!line) return;
+        pushSerialLine(line);
+
+        if (line.indexOf('AgriEdge Multi-Sensor Node Initialized') !== -1) {
+          addLog('success', 'Arduino Multi-Sensor Node initialized (A0 + DHT11 + TinyGPS++).');
+          return;
+        }
+
+        if (line.indexOf('Soil Moisture:') !== -1) {
+          var mMatch = line.match(/Soil Moisture:\s*(-?\d+(?:\.\d+)?)%/i);
+          var rawMatch = line.match(/\(Raw:\s*(\d+)\)/i);
+          var tMatch = line.match(/Temp:\s*(-?\d+(?:\.\d+)?)/i);
+          var hMatch = line.match(/Humidity:\s*(-?\d+(?:\.\d+)?)%/i);
+          var hasDhtError = /DHT11 Sensor Error/i.test(line);
+
+          var parsedMoisture = state.moisture;
+          var parsedTemp = state.temperature;
+          var parsedHumidity = state.humidity;
+
+          if (mMatch) parsedMoisture = Math.max(0, Math.min(100, Math.round(parseFloat(mMatch[1]))));
+          if (rawMatch) state.rawMoistureAdc = parseInt(rawMatch[1], 10);
+
+          if (hasDhtError) {
+            state.dhtStatus = 'ERROR';
+            if (!prevFlags.dhtErr) {
+              addLog('orange', 'DHT11 Sensor Error reported on Pin 2. Retaining last valid temp.');
+              prevFlags.dhtErr = true;
+            }
+          } else if (tMatch && hMatch) {
+            parsedTemp = Number(parseFloat(tMatch[1]).toFixed(1));
+            parsedHumidity = Math.max(0, Math.min(100, Math.round(parseFloat(hMatch[1]))));
+            state.dhtStatus = 'ONLINE';
+            prevFlags.dhtErr = false;
+          }
+
+          state.packetCount += 1;
+          state.lastPacketTime = formatTimeHHMMSS();
+
+          if (state.sensorOverride) {
+            state.moisture = parsedMoisture;
+            if (!hasDhtError && tMatch && hMatch) {
+              state.temperature = parsedTemp;
+              state.humidity = parsedHumidity;
+              state.weatherSource = 'DHT11 Live + Edge';
+            }
+            var isDry = parsedMoisture < 50;
+            state.buzzerActive = isDry;
+            if (isDry && !prevFlags.buzzer) {
+              addLog('red', 'DRY SOIL ALERT: Sensor at ' + parsedMoisture + '% (<50%). Pin 8 Buzzer ACTIVE.');
+            } else if (!isDry && prevFlags.buzzer) {
+              addLog('success', 'Soil moisture recovered to ' + parsedMoisture + '%. Pin 8 Buzzer OFF.');
+            }
+            prevFlags.buzzer = isDry;
+          }
+
+          pushTelemetryPoint(parsedMoisture, parsedTemp, parsedHumidity);
+          renderUI();
+          return;
+        }
+
+        if (line.indexOf('GPS Location') !== -1) {
+          var gpsMatch = line.match(/Lat:\s*(-?\d+(?:\.\d+)?)\s*\|\s*Lng:\s*(-?\d+(?:\.\d+)?)\s*\|\s*Satellites:\s*(\d+)/i);
+          if (gpsMatch) {
+            var lat = parseFloat(gpsMatch[1]);
+            var lng = parseFloat(gpsMatch[2]);
+            var sats = parseInt(gpsMatch[3], 10);
+            state.gpsNode = { status: 'LOCKED', lat: lat, lng: lng, satellites: sats };
+            if (!prevFlags.gpsLocked) {
+              addLog('success', 'GPS Satellite Fix acquired (' + sats + ' sats): ' + lat.toFixed(4) + ', ' + lng.toFixed(4) + '.');
+              prevFlags.gpsLocked = true;
+            }
+            renderUI();
+          }
+          return;
+        }
+
+        if (line.indexOf('GPS Status: Searching') !== -1) {
+          if (state.gpsNode.status !== 'LOCKED' && state.gpsNode.status !== 'DEVICE_GPS') {
+            state.gpsNode.status = 'SEARCHING';
+            state.gpsNode.satellites = 0;
+            renderUI();
+          }
+          return;
+        }
+
+        if (line.indexOf('Buzzer active') !== -1 || line.indexOf('ALERT: Soil moisture below 50%') !== -1) {
+          if (state.sensorOverride) {
+            state.buzzerActive = true;
+            renderUI();
+          }
+        }
+      }
+
+      // ---------- Web Serial Connection ----------
+      async function disconnectSerial(silent) {
+        state.usbConnected = false;
+        state.usbConnecting = false;
+        try { if (serialReader) await serialReader.cancel(); } catch (e) {}
+        try { if (serialPipeDone) await serialPipeDone.catch(function () {}); } catch (e) {}
+        try { if (serialPort) await serialPort.close(); } catch (e) {}
+
+        serialReader = null;
+        serialPipeDone = null;
+        serialPort = null;
+        serialBuffer = '';
+
+        state.dhtStatus = 'SIMULATED';
+        state.rawMoistureAdc = null;
+        state.weatherSource = 'Local Edge Sensor';
+        prevFlags.gpsLocked = false;
+        if (state.gpsNode.status !== 'DEVICE_GPS') {
+          state.gpsNode.status = 'SIMULATED';
+          state.gpsNode.satellites = 0;
+        }
+        if (!silent) {
+          addLog('info', 'Arduino USB disconnected. Returned to Simulation Mode.');
+          pushSerialLine('[System] Serial port closed.');
+        }
+        renderUI();
+      }
+
+      async function toggleSerial() {
+        if (state.usbConnected) {
+          await disconnectSerial(false);
+          return;
+        }
+        if (!('serial' in navigator)) {
+          addLog('red', 'Web Serial API unavailable. Open in Chrome/Edge via http://localhost or HTTPS.');
+          alert('Web Serial API requires Google Chrome or Microsoft Edge opened over http://localhost or HTTPS.');
+          return;
+        }
+
+        state.usbConnecting = true;
+        renderUI();
+        try {
+          var port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 9600 });
+          serialPort = port;
+          serialBuffer = '';
+
+          state.usbConnected = true;
+          state.usbConnecting = false;
+          state.sensorOverride = true;
+          if (state.gpsNode.status !== 'DEVICE_GPS') {
+            state.gpsNode.status = 'SEARCHING';
+            state.gpsNode.satellites = 0;
+          }
+          addLog('success', 'Arduino USB connected at 9600 baud. Streaming live sensors.');
+          pushSerialLine('[System] Connected to Arduino USB (9600 baud).');
+          renderUI();
+
+          var decoder = new TextDecoderStream();
+          serialPipeDone = port.readable.pipeTo(decoder.writable);
+          serialReader = decoder.readable.getReader();
+
+          (async function readLoop() {
+            try {
+              while (true) {
+                var chunk = await serialReader.read();
+                if (chunk.done) break;
+                if (chunk.value) {
+                  serialBuffer += chunk.value;
+                  var lines = serialBuffer.split(/\r?\n/);
+                  serialBuffer = lines.pop() || '';
+                  for (var i = 0; i < lines.length; i++) {
+                    parseArduinoLine(lines[i]);
+                  }
+                }
+              }
+            } catch (err) {
+              if (state.usbConnected) {
+                addLog('red', 'USB stream interrupted: ' + (err.message || err));
+                await disconnectSerial(true);
+              }
+            }
+          })();
+        } catch (err) {
+          state.usbConnecting = false;
+          if (err && err.name !== 'NotFoundError') {
+            addLog('red', 'USB serial error: ' + (err.message || err));
+          }
+          renderUI();
+        }
+      }
+
+      if ('serial' in navigator) {
+        navigator.serial.addEventListener('disconnect', function () {
+          if (state.usbConnected) {
+            addLog('orange', 'Hardware USB cable unplugged. Falling back to Simulation Mode.');
+            disconnectSerial(true);
+          }
+        });
+      }
+
+      // ---------- Live Weather (Open-Meteo) & Device GPS ----------
+      async function syncLiveWeather() {
+        var lat = state.gpsNode.lat;
+        var lng = state.gpsNode.lng;
+        if (lat === null || lng === null) {
+          addLog('orange', 'No GPS coordinates available to fetch live weather.');
+          return;
+        }
+        state.weatherSyncing = true;
+        renderUI();
+        try {
+          var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng + '&current=temperature_2m,relative_humidity_2m,rain,wind_speed_10m';
+          var res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          var data = await res.json();
+          var cur = data && data.current;
+          if (!cur) throw new Error('Missing current weather payload');
+
+          var apiRain = Math.min(30, Math.max(0, Math.round(cur.rain != null ? cur.rain : 0)));
+          var apiWind = Math.min(70, Math.max(0, Math.round(cur.wind_speed_10m != null ? cur.wind_speed_10m : 0)));
+          var apiTemp = Number((cur.temperature_2m != null ? cur.temperature_2m : state.temperature).toFixed(1));
+          var apiHum = Math.round(cur.relative_humidity_2m != null ? cur.relative_humidity_2m : state.humidity);
+
+          state.rainfall = apiRain;
+          state.windSpeed = apiWind;
+
+          var dhtDriving = state.usbConnected && state.sensorOverride && state.dhtStatus === 'ONLINE';
+          if (!dhtDriving) {
+            state.temperature = apiTemp;
+            state.humidity = apiHum;
+            state.weatherSource = 'Open-Meteo Live GPS';
+          } else {
+            state.weatherSource = 'DHT11 + Open-Meteo Wind/Rain';
+          }
+
+          addLog('blue', 'Synced live weather @ (' + lat.toFixed(2) + ', ' + lng.toFixed(2) + '): ' + apiWind + ' km/h wind, ' + apiRain + ' mm/h rain.');
+          checkWindInterlock();
+        } catch (err) {
+          addLog('orange', 'Live weather fetch failed (' + (err.message || err) + '). Keeping local controls.');
+        } finally {
+          state.weatherSyncing = false;
+          renderUI();
+        }
+      }
+
+      function useDeviceGps() {
+        if (!('geolocation' in navigator)) {
+          addLog('orange', 'Browser geolocation is not supported on this device.');
+          return;
+        }
+        addLog('info', 'Requesting device GPS coordinates for Sector 4 anchor...');
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            var lat = Number(pos.coords.latitude.toFixed(6));
+            var lng = Number(pos.coords.longitude.toFixed(6));
+            state.gpsNode = { status: 'DEVICE_GPS', lat: lat, lng: lng, satellites: 8 };
+            addLog('success', 'Device GPS locked: ' + lat.toFixed(4) + ', ' + lng.toFixed(4) + '.');
+            renderUI();
+          },
+          function (err) {
+            addLog('orange', 'Device GPS unavailable: ' + err.message);
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      }
+
+      // ---------- Event Listeners ----------
+      el.usbBtn.addEventListener('click', toggleSerial);
+      el.overrideToggleBtn.addEventListener('click', function () {
+        state.sensorOverride = !state.sensorOverride;
+        renderUI();
+        renderWaveform();
+      });
+      el.syncWeatherBtn.addEventListener('click', syncLiveWeather);
+      el.btnDeviceGps.addEventListener('click', useDeviceGps);
+
+      el.tempSlider.addEventListener('input', function (e) {
+        state.temperature = Number(e.target.value);
+        renderUI();
+      });
+      el.humSlider.addEventListener('input', function (e) {
+        state.humidity = Number(e.target.value);
+        renderUI();
+      });
+      el.rainSlider.addEventListener('input', function (e) {
+        state.rainfall = Number(e.target.value);
+        renderUI();
+      });
+      el.windSlider.addEventListener('input', function (e) {
+        state.windSpeed = Number(e.target.value);
+        checkWindInterlock();
+        renderUI();
+      });
+
+      el.moistureSlider.addEventListener('pointerdown', function () { dragging.moisture = true; });
+      el.moistureSlider.addEventListener('pointerup', function () { dragging.moisture = false; });
+      el.moistureSlider.addEventListener('blur', function () { dragging.moisture = false; });
+      el.moistureSlider.addEventListener('input', function (e) {
+        state.moisture = Number(e.target.value);
+        syncSimBuzzer();
+        renderUI();
+      });
+
+      el.nSlider.addEventListener('pointerdown', function () { dragging.n = true; });
+      el.nSlider.addEventListener('pointerup', function () { dragging.n = false; });
+      el.nSlider.addEventListener('blur', function () { dragging.n = false; });
+      el.nSlider.addEventListener('input', function (e) {
+        state.nitrogen = Number(e.target.value);
+        checkFertigationLogs();
+        renderUI();
+      });
+
+      el.pSlider.addEventListener('pointerdown', function () { dragging.p = true; });
+      el.pSlider.addEventListener('pointerup', function () { dragging.p = false; });
+      el.pSlider.addEventListener('blur', function () { dragging.p = false; });
+      el.pSlider.addEventListener('input', function (e) {
+        state.phosphorus = Number(e.target.value);
+        checkFertigationLogs();
+        renderUI();
+      });
+
+      function handleInjectAnomaly(anomalyType) {
+        var healthy = state.cells.filter(function (c) { return c.anomaly === null; });
+        if (healthy.length === 0) {
+          addLog('orange', 'All 9 sector cells currently have active anomalies.');
+          return;
+        }
+        var chosen = healthy[Math.floor(Math.random() * healthy.length)];
+        state.cells = state.cells.map(function (c) {
+          return c.id === chosen.id ? { id: c.id, anomaly: anomalyType } : c;
+        });
+        renderGrid();
+
+        if (state.windSpeed > 25) {
+          addLog('red', 'WIND OVERRIDE: Drone grounded (' + state.windSpeed + ' km/h).');
+        } else if (state.droneStatus === 'DOCKED') {
+          dispatchDroneToCell(chosen.id);
+        } else {
+          addLog('orange', 'Vision Anomaly (Cell ' + chosen.id + ') queued for autonomous dispatch.');
+        }
+      }
+
+      el.btnInjectBlight.addEventListener('click', function () { handleInjectAnomaly('blight'); });
+      el.btnInjectPest.addEventListener('click', function () { handleInjectAnomaly('pest'); });
+      el.btnResolveClear.addEventListener('click', function () {
+        clearMissionTimers();
+        state.droneStatus = 'DOCKED';
+        state.targetCellId = null;
+        state.cells = Array.from({ length: 9 }, function (_, i) { return { id: i + 1, anomaly: null }; });
+        addLog('success', 'Sector 4 anomalies resolved & cleared. Drone docked.');
+        renderDrone();
+        renderUI();
+      });
+
+      el.tabEventsBtn.addEventListener('click', function () {
+        state.activityTab = 'events';
+        renderLogs();
+      });
+      el.tabSerialBtn.addEventListener('click', function () {
+        state.activityTab = 'serial';
+        renderLogs();
+      });
+
+      window.addEventListener('resize', updateDronePosition);
+      if (window.ResizeObserver && el.arena) {
+        new ResizeObserver(updateDronePosition).observe(el.arena);
+      }
+
+      // ---------- Closed-Loop Simulation Timers ----------
+      // 1. Passive Water Conserved & Cost Savings ticker
+      setInterval(function () {
+        var isOptimal = state.moisture >= 50 && state.moisture <= 85;
+        var isRaining = state.rainfall > 0;
+        if (isOptimal || isRaining) {
+          state.waterConserved += isRaining ? 4 : 2;
+          state.costSavings += isRaining ? 3 : 1;
+          el.kpiWater.textContent = state.waterConserved.toLocaleString('en-US') + ' L';
+          el.kpiCost.textContent = '₹ ' + state.costSavings.toLocaleString('en-IN');
+        }
+      }, 2500);
+
+      // 2. Soil Moisture Physics & Simulated Telemetry Loop (pauses when live USB sensor drives moisture)
+      setInterval(function () {
+        if (state.usbConnected && state.sensorOverride) return;
+        if (!dragging.moisture) {
+          var delta = 0;
+          if (state.rainfall > 0) delta += Math.max(1, Math.round(state.rainfall / 6));
+          else if (state.moisture < 50) delta += 2;
+          if (state.temperature > 35) delta -= 1.5;
+          else if (state.temperature > 26 && state.rainfall === 0) delta -= 0.5;
+          state.moisture = Math.max(10, Math.min(100, Math.round(state.moisture + delta)));
+          syncSimBuzzer();
+        }
+        pushTelemetryPoint(state.moisture, state.temperature, state.humidity);
+        renderUI();
+      }, 2200);
+
+      // 3. Auto-Fertigation Loop (N or P < 25% -> INJECTING -> gradual replenishment)
+      setInterval(function () {
+        var changed = false;
+        if (state.nitrogen < 25 && !dragging.n) {
+          state.nitrogen = Math.min(28, state.nitrogen + 2);
+          changed = true;
+        }
+        if (state.phosphorus < 25 && !dragging.p) {
+          state.phosphorus = Math.min(28, state.phosphorus + 2);
+          changed = true;
+        }
+        if (changed) {
+          checkFertigationLogs();
+          renderUI();
+        }
+      }, 850);
+
+      // ---------- Initial Render ----------
+      renderLogs();
+      renderWaveform();
+      renderDrone();
+      renderUI();
+      setTimeout(updateDronePosition, 60);
+    })();
+  </script>
+</body>
+</html>
